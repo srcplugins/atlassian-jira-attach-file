@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "features": [
+    {
+      "id": "AF-01",
+      "behavior": "An Automation flow attaches a file passed as Base64 to a work item",
+      "suite": "tests/hosted/attach-file.features.spec.mjs",
+      "fixture": "The prepared acceptance incoming-webhook flow whose one step is Attach file; a journaled marked work item in the app's fixture space",
+      "assertion": "The work item gets one attachment with the given name whose bytes, read through Jira's content endpoint, have the source's checksum",
+      "cleanup": "journal-verified",
+      "lowerLevelTests": ["tests/attach.test.mjs", "tests/wiring.test.mjs"]
+    },
+    {
+      "id": "AF-02",
+      "behavior": "An Automation flow attaches a file downloaded from a URL on an approved domain",
+      "suite": "tests/hosted/attach-file.features.spec.mjs",
+      "fixture": "The same flow and a journaled marked work item; raw.githubusercontent.com approved in the app's settings",
+      "assertion": "The attachment's bytes have the checksum of the file fetched independently from the same URL",
+      "cleanup": "journal-verified",
+      "lowerLevelTests": ["tests/attach.test.mjs"]
+    },
+    {
+      "id": "AF-03",
+      "behavior": "A URL on a domain nobody approved stops the flow and attaches nothing",
+      "suite": "tests/hosted/attach-file.features.spec.mjs",
+      "fixture": "The same flow and a journaled marked work item; example.com never approved",
+      "assertion": "After a later run on the same work item has attached its marker file, the refused file isn't there",
+      "cleanup": "journal-verified",
+      "lowerLevelTests": ["tests/attach.test.mjs"]
+    },
+    {
+      "id": "AF-09",
+      "behavior": "In a team-managed Software space an Automation flow attaches a file passed as Base64",
+      "suite": "tests/hosted/attach-file.features.spec.mjs",
+      "fixture": "The acceptance webhook flow; Fixed Timezone Field's marked team-managed Software space (its prepare-spaces.mjs); a journaled, property-marked Task",
+      "assertion": "The work item gets the attachment with the given name, whose size and checksum read through Jira's content endpoint equal the source's",
+      "cleanup": "journal-verified",
+      "lowerLevelTests": ["tests/attach.test.mjs"]
+    },
+    {
+      "id": "AF-10",
+      "behavior": "In a company-managed Business space an Automation flow attaches a file passed as Base64",
+      "suite": "tests/hosted/attach-file.features.spec.mjs",
+      "fixture": "The acceptance webhook flow; Fixed Timezone Field's marked company-managed Business space; a journaled, property-marked Task",
+      "assertion": "The work item gets the attachment with the given name, whose size and checksum read through Jira's content endpoint equal the source's",
+      "cleanup": "journal-verified",
+      "lowerLevelTests": ["tests/attach.test.mjs"]
+    },
+    {
+      "id": "AF-11",
+      "behavior": "In a team-managed Business space an Automation flow attaches a file passed as Base64",
+      "suite": "tests/hosted/attach-file.features.spec.mjs",
+      "fixture": "The acceptance webhook flow; Fixed Timezone Field's marked team-managed Business space; a journaled, property-marked Task",
+      "assertion": "The work item gets the attachment with the given name, whose size and checksum read through Jira's content endpoint equal the source's",
+      "cleanup": "journal-verified",
+      "lowerLevelTests": ["tests/attach.test.mjs"]
+    },
+    {
+      "id": "AF-12",
+      "behavior": "In a company-managed service space an Automation flow attaches a file passed as Base64 to a customer request, and the customer portal doesn't show it",
+      "suite": "tests/hosted/attach-file.features.spec.mjs",
+      "fixture": "The acceptance webhook flow, whose connection user is a Jira Service Management agent; Fixed Timezone Field's marked company-managed service space; a journaled, property-marked work item of a request-backed type, given the space's request type 'Submit a request or incident'",
+      "assertion": "The work item gets the attachment with the given name, whose size and checksum read through Jira's content endpoint equal the source's; the request's customer portal page, opened by its reporter, shows the request and its Activity but not the file name",
+      "cleanup": "journal-verified",
+      "lowerLevelTests": ["tests/attach.test.mjs"]
+    },
+    {
+      "id": "AF-07",
+      "behavior": "A file of about 9 MB downloaded from an approved URL attaches whole, within the function's 256 MB of memory",
+      "suite": "tests/hosted/attach-file.features.spec.mjs",
+      "fixture": "The same flow and a journaled marked work item; an 8.8 MB file on raw.githubusercontent.com, approved in the app's settings",
+      "assertion": "The attachment's size and checksum equal the file fetched independently from the same URL",
+      "cleanup": "journal-verified",
+      "lowerLevelTests": ["tests/attach.test.mjs"]
+    },
+    {
+      "id": "AF-06",
+      "behavior": "The administrator's settings page lists the approved download domains",
+      "suite": "tests/hosted/attach-file.features.spec.mjs",
+      "fixture": "The app's Jira settings page on the acceptance site as the administrator",
+      "assertion": "The page shows its heading, the approved domain and an enabled Approve domain button",
+      "cleanup": "none: read-only",
+      "lowerLevelTests": ["tests/app.test.mjs"]
+    },
+    {
+      "id": "AF-08",
+      "behavior": "The administrator approves a download domain through Atlassian's confirmation and removes it again",
+      "suite": "tests/hosted/attach-file.features.spec.mjs",
+      "fixture": "The app's Jira settings page as the administrator; a unique host under srcplugins-acceptance.example that nothing serves",
+      "assertion": "The page says the domain was approved and lists it, then says it was removed, no longer lists it, moves focus to the domain field and still lists raw.githubusercontent.com",
+      "cleanup": "In a finally block the journey reloads the page, removes the domain if it is listed, and reloads again to confirm it is absent",
+      "lowerLevelTests": ["tests/app.test.mjs"]
+    }
+  ]
+}
