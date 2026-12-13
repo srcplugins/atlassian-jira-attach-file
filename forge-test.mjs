@@ -11,7 +11,12 @@ export const forge = ['node', 'config/forge.mjs'];
  * and its own marked fixtures. Name each shared fixture the journeys write (another app's space,
  * the administrator's personal space) so those runs take turns.
  */
-export const leaseUses = ['app:attach-file', 'jira:attach-file-fixture'];
+export const leaseUses = [
+  'app:attach-file',
+  'jira:attach-file-fixture',
+  // AF-09 to AF-12 write disposable work items in Fixed Timezone Field's marked spaces.
+  'jira:fixed-timezone-field-spaces',
+];
 
 const step = (name, command, env = {}, more = {}) => ({ name, command, env, ...more });
 const prerequisite = (name, command) => step(name, command, {}, { prerequisite: true });
