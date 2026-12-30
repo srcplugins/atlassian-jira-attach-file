@@ -24,7 +24,7 @@ Add the Attach file to work item step to any Automation flow. Give it the file a
    - **Media type** (optional): such as `application/pdf`. When it's empty, the app sends `application/octet-stream`.
 
    The form marks the required fields, and shows Automation's message under any field it found invalid.
-3. For URLs, a Jira administrator approves each download domain under **Jira settings → Apps → Attach File for Jira Automation**. Enter the exact host, such as `files.example.com`, or paste a file link to use its host, and select **Approve domain**. `www.example.com` and `example.com` are different hosts. Atlassian then asks the administrator to confirm.
+3. For URLs, a Jira administrator approves each download domain under **Jira settings → Apps → Attach File for Jira Automation**. Enter the domain, such as `files.example.com`, or paste a file link to use its domain, and select **Approve domain**. `www.example.com` and `example.com` are different domains. Atlassian then asks the administrator to confirm.
 
 When the file is attached, the flow continues. Anything else stops the flow, and the reason appears in its Audit log: an invalid key, source, file name, media type or Base64 value; an empty file; a domain that isn't approved ("Ask a Jira administrator to approve files.example.com in Attach File's settings."); a download that fails, is larger than 10 MB or takes longer than 30 seconds; a connection user who hasn't allowed the app access yet ("open the action in the flow and select Connect"); or Jira refusing the upload, for example because the file is over the site's attachment size limit or the work item already has as many attachments as Jira allows.
 
@@ -56,7 +56,7 @@ The app also asks to download from domains a Jira administrator approves (custom
 
 ## Data
 
-The file passes through the app's memory during the run and is stored only as the Jira attachment. The app stores nothing of its own; the approved domains are kept by Atlassian as the app's download permissions. It contacts only the approved domains a flow names, and logs only the outcome, source type, sizes, HTTP statuses and timings: never file contents, names, URLs or work item keys.
+The file passes through the app's memory during the run and is stored only as the Jira attachment. The app stores nothing of its own; the approved domains are kept by Atlassian as the app's download permissions. For a URL source it sends an HTTPS GET for the URL the flow gives, and one for each redirect it follows (at most five), only to approved domains, with no headers or credentials of its own; if the flow builds that URL from work item fields, those values reach that domain. It logs only the outcome, the source type, Jira's HTTP status for the upload, the file size and timings: never file contents, names, URLs or work item keys. When a run fails, the reason in the flow's Audit log, which Atlassian keeps, can name the work item key, the download domain and an HTTP status, or quote the first 40 characters of an invalid work item key.
 
 ## Support
 
@@ -64,4 +64,4 @@ For questions, bug reports, or feature requests, email **support@srcplugins.com*
 
 ## License
 
-[PolyForm Noncommercial License 1.0.0](LICENSE.md). Third-party production dependencies are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+[Apache License 2.0](LICENSE.md). Third-party production dependencies are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

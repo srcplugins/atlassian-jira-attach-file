@@ -297,20 +297,58 @@ test('AF-06: the settings page lists the approved download domains', async ({ pa
   await expect(page.getByRole('button', { name: 'Approve domain', exact: true })).toBeEnabled();
 });
 
-test('AF-08: an administrator approves a domain and removes it again', async ({ page }) => {
+/**
+ * Types into the emptied domain field as an administrator does, and checks the field kept every
+ * key and the focus. Typed once, with a 40 ms key delay on a page slowed 30 times: when the field
+ * had a `value`, it lost letters there in every try.
+ */
+async function typeFast(page, input, text) {
+  await input.click();
+  await expect(input).toHaveValue('');
+  const devtools = await page.context().newCDPSession(page);
+  await devtools.send('Emulation.setCPUThrottlingRate', { rate: 30 });
+  try {
+    // On a slowed page a slower machine needs longer than one action's usual limit for every key.
+    await input.pressSequentially(text, { delay: 40, timeout: 90_000 });
+  } finally {
+    await devtools.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+    await devtools.detach();
+  }
+  // Read once the last key's round trip has settled: right after typing, a late write isn't in yet.
+  await page.waitForTimeout(500);
+  expect(await input.inputValue(), 'the field holds every key typed').toBe(text);
+  await expect(input).toBeFocused();
+}
+
+test('AF-08: an administrator types a domain fast, approves exactly it and removes it again', async ({
+  page,
+}) => {
   test.setTimeout(180_000);
   const t = installation('attach-file');
   // A host nobody serves: approving it reaches nothing, and it is removed below.
   const domain = `af08-${Date.now()}.srcplugins-acceptance.example`;
   await page.goto(`${site()}/jira/settings/apps/${t.appId}/${t.environmentId}`);
-  const input = page.getByRole('textbox', { name: 'Domain to approve', exact: true });
+  const input = page.getByLabel('Domain to approve', { exact: true });
   const remove = page.getByRole('button', { name: `Remove ${domain}`, exact: true });
   await expect(input).toBeVisible({ timeout: 60_000 });
   try {
-    await input.fill(domain);
-    await page.getByRole('button', { name: 'Approve domain', exact: true }).click();
-    // Atlassian's own confirmation.
-    await page.getByRole('dialog').getByRole('button', { name: 'Approve', exact: true }).click();
+    await typeFast(page, input, domain);
+    await expect(page.getByText(`Will approve ${domain} only.`, { exact: false })).toBeVisible();
+    const approve = page.getByRole('button', { name: 'Approve domain', exact: true });
+    // Atlassian's own confirmation, which names the domain it will open. Declined once: the text
+    // stays, and the next press asks for the same domain.
+    const prompt = page.getByRole('dialog');
+    await approve.click();
+    await expect(prompt.getByText(domain, { exact: false }).first()).toBeVisible();
+    await expect(input).toHaveValue(domain);
+    await prompt.getByRole('button', { name: 'Decline', exact: true }).click();
+    await expect(
+      page.getByText(`${domain} wasn't approved. Try again.`, { exact: true }),
+    ).toBeVisible({ timeout: 30_000 });
+    await expect(input).toHaveValue(domain);
+    await approve.click();
+    await expect(prompt.getByText(domain, { exact: false }).first()).toBeVisible();
+    await prompt.getByRole('button', { name: 'Approve', exact: true }).click();
     await expect(page.getByText(`Approved ${domain}.`, { exact: true })).toBeVisible({
       timeout: 30_000,
     });
