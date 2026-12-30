@@ -26,6 +26,8 @@ import ForgeReconciler, {
 import { permissions } from '@forge/bridge';
 import {
   approveDomain,
+  domainFrom,
+  groupOf,
   maxDomains,
   readGroups,
   removeDomain,
@@ -41,7 +43,7 @@ const description = 'Domains Attach File may download files from';
 type EgressType = Parameters<typeof permissions.egress.deleteDomain>[0]['type'];
 // The bridge types this as @forge/egress's enum, which isn't a dependency: this is its value.
 const backend = 'FETCH_BACKEND_SIDE' satisfies `${EgressType}` as EgressType;
-const full = `You can approve up to ${maxDomains} domains. Remove one first.`;
+const full = `You can approve up to ${maxDomains} domains. Remove one first, or reload the page if another administrator removed one.`;
 const unconfirmed = (what: string) =>
   `Couldn't confirm whether ${what}. Reload the page to see the approved domains.`;
 
@@ -54,8 +56,15 @@ const panel = xcss({
 });
 const grow = xcss({ flexGrow: 1 });
 
-type Notice = { appearance: 'success' | 'error'; text: string } | null;
+/** `refusal`: the value pressed, refused before anything was sent; editing the field dismisses it. */
+type Notice = { appearance: 'success' | 'error'; text: string; refusal?: string } | null;
 type Groups = Record<string, string[]>;
+const filled = (groups: Groups | null) => (groups?.[group] ?? []).length >= maxDomains;
+/** Whether the domain `input` names is already approved in `groups`. */
+const approvedIn = (groups: Groups, input: string) => {
+  const domain = domainFrom(input);
+  return domain !== null && groupOf(groups, domain) !== null;
+};
 
 const read = () => readGroups((payload) => permissions.egress.get(payload), keys);
 const save = (groups: Groups) =>
@@ -76,8 +85,14 @@ function Admin() {
   const [pressed, setPressed] = useState<string | null>(null);
   const running = useRef(false);
   const [notice, setNotice] = useState<Notice>(null);
-  /** Bumped after a removal, whose button goes with its row: the domain field takes focus. */
-  const [refocus, setRefocus] = useState(0);
+  /** The domain field on the page and the text it started with: a new one, by its key, per `fill`. */
+  const [field, setField] = useState({ key: 0, text: '', autoFocus: false });
+  /**
+   * What each domain field shows, by its key, and whether the latest has the focus. A press can come
+   * before the last key's render reaches the page, whose Approve domain button is then an older
+   * render's: it approves what the field rendered with it shows, never an older text.
+   */
+  const onPage = useRef({ texts: [''], focused: false });
 
   useEffect(() => {
     read().then(
@@ -110,12 +125,48 @@ function Admin() {
     setPressed(null);
   }
 
+  /**
+   * Puts a new domain field on the page, with this text, when the text or the focus has to change:
+   * `focus` when the pressed button goes or ends disabled. Focus already in the field stays there.
+   */
+  function fill(text: string, focus: boolean) {
+    const { texts, focused } = onPage.current;
+    if (text === texts.at(-1) && (focused || !focus)) return;
+    onPage.current = { texts: [...texts, text], focused: false };
+    setDraft(text);
+    setField({ key: texts.length, text, autoFocus: focus || focused });
+  }
+  const shown = () => onPage.current.texts.at(-1) ?? '';
+  /** Whether this render's domain field is still the one on the page, not since replaced. */
+  const latest = () => field.key === onPage.current.texts.length - 1;
+
   function approve() {
+    const value = onPage.current.texts[field.key] ?? '';
     void change('approve', async () => {
-      const result = await approveDomain(read, save, keys, draft);
+      const result = await approveDomain(
+        read,
+        (next) => {
+          // Atlassian's dialog must name the domain the field shows: nothing is sent for an older one.
+          if (shown() !== value) throw Error('Edited since Approve was pressed');
+          return save(next);
+        },
+        keys,
+        value,
+      );
+      // An approved text goes, unless it was edited meanwhile. At the limit Approve domain is
+      // disabled, so focus can't stay on it.
+      const done = result.ok && result.approved && shown() === value;
+      fill(done ? '' : shown(), filled(result.groups));
       if (!result.ok)
-        return { notice: { appearance: 'error', text: result.error }, groups: result.groups };
-      if (result.approved) setDraft('');
+        return {
+          notice: {
+            appearance: 'error',
+            // Full now: the same reason as the hint under the field, unless the domain is in it.
+            text: filled(result.groups) && !approvedIn(result.groups, value) ? full : result.error,
+            refusal: value,
+          },
+          groups: result.groups,
+        };
       return {
         groups: result.groups,
         notice:
@@ -135,7 +186,8 @@ function Admin() {
         (key, name) => permissions.egress.deleteDomain({ key, domain: name, type: backend }),
         domain,
       );
-      if (result.removed) setRefocus((n) => n + 1);
+      // The pressed button goes with its row.
+      if (result.removed) fill(shown(), true);
       return {
         groups: result.groups,
         notice:
@@ -156,22 +208,25 @@ function Admin() {
   const list = domains ?? [];
   const preview = domains && draft.trim() ? withDomain({ [group]: domains }, keys, draft) : null;
   const other = preview?.ok ? wwwPair(preview.domain) : null;
+  /** Why the field's value is refused: as typed, or as pressed (an empty field has no preview). */
+  const refused =
+    preview && !preview.ok ? preview.error : notice?.refusal === draft ? notice.text : null;
   const hint =
     list.length >= maxDomains ? (
       <ErrorMessage>{full}</ErrorMessage>
-    ) : !preview ? (
+    ) : refused ? (
+      <ErrorMessage>{refused}</ErrorMessage>
+    ) : !preview?.ok ? (
       <HelperMessage>
         Paste a file link, or type its domain, such as files.example.com.
       </HelperMessage>
-    ) : preview.ok ? (
+    ) : (
       <HelperMessage>
         {`Will approve ${preview.domain} only.` +
           (other && !list.includes(other)
             ? ` ${other} is a different domain: approve it too if links use it.`
             : '')}
       </HelperMessage>
-    ) : (
-      <ErrorMessage>{preview.error}</ErrorMessage>
     );
 
   return (
@@ -207,17 +262,33 @@ function Admin() {
               <Label labelFor="domain">Domain to approve</Label>
               <Inline space="space.100" alignBlock="start">
                 <Box xcss={grow}>
+                  {/*
+                    No `value`: UI Kit puts a field that has one back to its last rendered text after
+                    each key, until the next render crosses the bridge, so a key pressed meanwhile
+                    would lose letters. `defaultValue` is only the text a field starts with.
+                  */}
                   <Textfield
-                    key={`domain-${refocus}`}
+                    key={`domain-${field.key}`}
                     id="domain"
                     name="domain"
                     placeholder="https://files.example.com/report.pdf"
-                    autoFocus={refocus > 0}
-                    value={draft}
+                    autoFocus={field.autoFocus}
+                    isInvalid={refused !== null}
+                    defaultValue={field.text}
+                    // Events of a field since replaced say nothing about the one now on the page.
+                    onFocus={() => {
+                      if (latest()) onPage.current.focused = true;
+                    }}
+                    onBlur={() => {
+                      if (latest()) onPage.current.focused = false;
+                    }}
                     onChange={(e) => {
+                      onPage.current.texts[field.key] = e.target.value;
+                      if (!latest()) return;
                       setDraft(e.target.value);
-                      // The field's own hint now says what it will do.
-                      if (notice?.appearance === 'error') setNotice(null);
+                      // The field's own hint now says what it will do. A change's outcome stays:
+                      // an unconfirmed one means the list on screen may be out of date.
+                      if (notice?.refusal !== undefined) setNotice(null);
                     }}
                   />
                 </Box>

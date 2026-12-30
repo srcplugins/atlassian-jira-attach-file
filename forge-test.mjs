@@ -31,11 +31,18 @@ const deploy = prerequisite('Deploy to development', [
   '--non-interactive',
 ]);
 const install = prerequisite('Install or upgrade on the primary site', forgeTest('install'));
+// The acceptance flow the journeys call: created once on a site, verified on every run.
+const flow = step(
+  'Prepared acceptance flow',
+  ['node', 'tests/hosted/prepare-flow.mjs'],
+  { ATTACH_FILE_FLOW_PREPARE: '1' },
+  { prerequisite: true },
+);
 const journeys = step('Feature journeys', forgeTest('lane', 'features'));
 
 export const suites = {
-  features: [doctor, deploy, install, journeys],
-  full: [doctor, deploy, install, journeys],
+  features: [doctor, deploy, install, flow, journeys],
+  full: [doctor, deploy, install, flow, journeys],
   // Publish deploys its tagged build to development itself, then runs this.
-  release: [doctor, install, journeys],
+  release: [doctor, install, flow, journeys],
 };

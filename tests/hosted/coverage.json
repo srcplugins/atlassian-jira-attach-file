@@ -84,10 +84,10 @@
     },
     {
       "id": "AF-08",
-      "behavior": "The administrator approves a download domain through Atlassian's confirmation and removes it again",
+      "behavior": "The administrator types a download domain fast, approves exactly it through Atlassian's confirmation and removes it again",
       "suite": "tests/hosted/attach-file.features.spec.mjs",
-      "fixture": "The app's Jira settings page as the administrator; a unique host under srcplugins-acceptance.example that nothing serves",
-      "assertion": "The page says the domain was approved and lists it, then says it was removed, no longer lists it, moves focus to the domain field and still lists raw.githubusercontent.com",
+      "fixture": "The app's Jira settings page as the administrator; a unique host under srcplugins-acceptance.example that nothing serves, typed once, a 40 ms key delay with the page's CPU slowed 30 times",
+      "assertion": "The field holds every key typed and keeps focus; the preview and Atlassian's dialog name the domain; declined once, the page says it wasn't approved and the field keeps it; approved, the page says the domain was approved and lists it, then says it was removed, no longer lists it, moves focus to the domain field and still lists raw.githubusercontent.com",
       "cleanup": "In a finally block the journey reloads the page, removes the domain if it is listed, and reloads again to confirm it is absent",
       "lowerLevelTests": ["tests/app.test.mjs"]
     }
