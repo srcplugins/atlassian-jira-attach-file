@@ -6,6 +6,8 @@
 
 Add the Attach file to work item step to any Automation flow. Give it the file as Base64 data or an HTTPS link, and it lands on the work item as an attachment.
 
+[Watch the demo](https://youtu.be/cKwxElakcgk) · [Atlassian Marketplace](https://marketplace.atlassian.com/apps/389116326/attach-file-for-jira-automation) · [Website](https://srcplugins.com/plugins/atlassian/attach-file-for-jira-automation/)
+
 ## Features
 
 - **Attach from any flow.** Pass files from incoming webhooks (e-signature, form, monitoring or CI tools) or any flow whose data carries a file. Every field except Source takes smart values.
